@@ -1,0 +1,20 @@
+# Broker de PRODUÇÃO proposto no plano (RabbitMQ on-premise, na VM da fábrica).
+# Sobe o RabbitMQ já com exchanges, filas, retry (TTL) e DLQ definidos em definitions.json.
+#   docker compose up -d
+#   Painel: http://localhost:15672  (usuário/senha: integracao / troque-esta-senha)
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: rabbitmq-integracao
+    ports:
+      - "5672:5672"     # AMQP (serviço de integração)
+      - "15672:15672"   # painel de gestão/monitoramento
+    environment:
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "-rabbitmq_management load_definitions \"/etc/rabbitmq/definitions.json\""
+    volumes:
+      - ./definitions.json:/etc/rabbitmq/definitions.json:ro
+      - dados-rabbitmq:/var/lib/rabbitmq   # mensagens persistentes sobrevivem a reinício
+    restart: unless-stopped
+
+volumes:
+  dados-rabbitmq:

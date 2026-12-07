@@ -1,0 +1,54 @@
+{
+  "rabbit_version": "3.13.0",
+  "users": [
+    {
+      "name": "integracao",
+      "password_hash": "Q4E9vLOLWNv24JVg+PY5cHsGWQdyeY0J98jHZaV4vEimx3Lg",
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "tags": ["administrator"]
+    }
+  ],
+  "vhosts": [{ "name": "/" }],
+  "permissions": [
+    { "user": "integracao", "vhost": "/", "configure": ".*", "write": ".*", "read": ".*" }
+  ],
+  "exchanges": [
+    { "name": "protheus.eventos",     "vhost": "/", "type": "topic",   "durable": true, "auto_delete": false, "internal": false, "arguments": {} },
+    { "name": "wms.eventos",          "vhost": "/", "type": "topic",   "durable": true, "auto_delete": false, "internal": false, "arguments": {} },
+    { "name": "integracao.reentrada", "vhost": "/", "type": "headers", "durable": true, "auto_delete": false, "internal": false, "arguments": {} },
+    { "name": "integracao.erros",     "vhost": "/", "type": "fanout",  "durable": true, "auto_delete": false, "internal": false, "arguments": {} }
+  ],
+  "queues": [
+    { "name": "q.protheus-para-wms", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-queue-type": "quorum", "x-dead-letter-exchange": "integracao.erros" } },
+    { "name": "q.wms-para-protheus", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-queue-type": "quorum", "x-dead-letter-exchange": "integracao.erros" } },
+
+    { "name": "q.retry.5s",    "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-message-ttl": 5000,   "x-dead-letter-exchange": "integracao.reentrada" } },
+    { "name": "q.retry.30s",   "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-message-ttl": 30000,  "x-dead-letter-exchange": "integracao.reentrada" } },
+    { "name": "q.retry.2min",  "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-message-ttl": 120000, "x-dead-letter-exchange": "integracao.reentrada" } },
+    { "name": "q.retry.10min", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-message-ttl": 600000, "x-dead-letter-exchange": "integracao.reentrada" } },
+
+    { "name": "q.erros", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-queue-type": "quorum" } }
+  ],
+  "bindings": [
+    { "source": "protheus.eventos", "vhost": "/", "destination": "q.protheus-para-wms", "destination_type": "queue", "routing_key": "produto.#",   "arguments": {} },
+    { "source": "protheus.eventos", "vhost": "/", "destination": "q.protheus-para-wms", "destination_type": "queue", "routing_key": "nf.#",        "arguments": {} },
+    { "source": "protheus.eventos", "vhost": "/", "destination": "q.protheus-para-wms", "destination_type": "queue", "routing_key": "op.#",        "arguments": {} },
+    { "source": "protheus.eventos", "vhost": "/", "destination": "q.protheus-para-wms", "destination_type": "queue", "routing_key": "producao.#",  "arguments": {} },
+    { "source": "protheus.eventos", "vhost": "/", "destination": "q.protheus-para-wms", "destination_type": "queue", "routing_key": "pedido.#",    "arguments": {} },
+
+    { "source": "wms.eventos", "vhost": "/", "destination": "q.wms-para-protheus", "destination_type": "queue", "routing_key": "#", "arguments": {} },
+
+    { "source": "integracao.reentrada", "vhost": "/", "destination": "q.protheus-para-wms", "destination_type": "queue", "routing_key": "",
+      "arguments": { "x-match": "all", "fila-origem": "q.protheus-para-wms" } },
+    { "source": "integracao.reentrada", "vhost": "/", "destination": "q.wms-para-protheus", "destination_type": "queue", "routing_key": "",
+      "arguments": { "x-match": "all", "fila-origem": "q.wms-para-protheus" } },
+
+    { "source": "integracao.erros", "vhost": "/", "destination": "q.erros", "destination_type": "queue", "routing_key": "", "arguments": {} }
+  ]
+}
